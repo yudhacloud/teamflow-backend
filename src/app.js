@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import pool from "./config/database.js";
 import userRoutes from "./routes/user.routes.js";
+import projectRoutes from "./routes/project.routes.js";
 
 const app = express();
 
@@ -39,5 +40,6 @@ app.get("/api/health", async (req, res) => {
 });
 
 app.use("/api/users", userRoutes);
+app.use("/api/projects", projectRoutes);
 
 export default app;
