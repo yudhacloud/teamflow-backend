@@ -3,17 +3,31 @@ import express from "express";
 import {
    getTasks,
    getTaskById,
-   createTask,
-   updateTask,
-   deleteTask,
+   createTaskController,
+   updateTaskController,
+   deleteTaskController,
 } from "../controllers/task.controller.js";
+
+import { authenticate } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
 
+// Semua endpoint Tasks wajib login
+router.use(authenticate);
+
+// GET semua task milik user
 router.get("/", getTasks);
+
+// GET detail task
 router.get("/:id", getTaskById);
-router.post("/", createTask);
-router.put("/:id", updateTask);
-router.delete("/:id", deleteTask);
+
+// CREATE task
+router.post("/", createTaskController);
+
+// UPDATE task
+router.put("/:id", updateTaskController);
+
+// DELETE task
+router.delete("/:id", deleteTaskController);
 
 export default router;

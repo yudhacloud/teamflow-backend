@@ -1,6 +1,5 @@
 import express from "express";
-import cors from "cors";
-import pool from "./config/database.js";
+
 import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/user.routes.js";
 import projectRoutes from "./routes/project.routes.js";
@@ -11,45 +10,26 @@ import taskCommentRoutes from "./routes/task-comment.routes.js";
 
 const app = express();
 
-app.use(cors());
+// Middleware untuk membaca JSON
 app.use(express.json());
 
+// Health check
 app.get("/", (req, res) => {
-   res.json({
-      success: true,
-      message: "Welcome to TeamFlow API",
+   res.status(200).json({
+      message: "TeamFlow API is running.",
    });
 });
 
-app.get("/api/health", async (req, res) => {
-   try {
-      const result = await pool.query(`
-            SELECT
-                current_database() AS database,
-                current_user AS user
-        `);
-
-      res.status(200).json({
-         success: true,
-         message: "Database connected",
-         data: result.rows[0],
-      });
-   } catch (error) {
-      console.error(error);
-
-      res.status(500).json({
-         success: false,
-         message: "Database connection failed",
-      });
-   }
-});
-
-
+// Authentication
 app.use("/api/auth", authRoutes);
+
+// Protected routes
 app.use("/api/users", userRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/tasks", taskRoutes);
 app.use("/api/categories", categoryRoutes);
+
+// Relasi task
 app.use("/api", taskAssigneeRoutes);
 app.use("/api", taskCommentRoutes);
 

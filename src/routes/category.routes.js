@@ -8,12 +8,21 @@ import {
    deleteCategory,
 } from "../controllers/category.controller.js";
 
+import { authenticate } from "../middlewares/auth.middleware.js";
+import { authorizeRoles } from "../middlewares/role.middleware.js";
+
 const router = express.Router();
 
+// Semua endpoint membutuhkan login
+router.use(authenticate);
+
+// Semua user boleh membaca kategori
 router.get("/", getCategories);
 router.get("/:id", getCategoryById);
-router.post("/", createCategory);
-router.put("/:id", updateCategory);
-router.delete("/:id", deleteCategory);
+
+// Hanya ADMIN yang boleh mengelola kategori
+router.post("/", authorizeRoles("ADMIN"), createCategory);
+router.put("/:id", authorizeRoles("ADMIN"), updateCategory);
+router.delete("/:id", authorizeRoles("ADMIN"), deleteCategory);
 
 export default router;

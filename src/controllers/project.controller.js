@@ -1,97 +1,81 @@
-import * as projectService from "../services/project.service.js";
+import {
+   findAllProjects,
+   findProjectById,
+   createProject,
+   updateProject,
+   deleteProject,
+} from "../services/project.service.js";
 
+// ========================================
 // GET ALL PROJECTS
+// ========================================
 export const getProjects = async (req, res) => {
    try {
-      const projects = await projectService.findAllProjects();
+      const userId = req.user.id;
 
-      res.status(200).json({
-         success: true,
-         message: "Projects retrieved successfully",
+      const projects = await findAllProjects(userId);
+
+      return res.status(200).json({
+         message: "Projects retrieved successfully.",
          data: projects,
       });
    } catch (error) {
       console.error("Get projects error:", error);
 
-      res.status(500).json({
-         success: false,
-         message: "Internal server error",
+      return res.status(500).json({
+         message: "Failed to retrieve projects.",
       });
    }
 };
 
+// ========================================
 // GET PROJECT BY ID
+// ========================================
 export const getProjectById = async (req, res) => {
    try {
       const { id } = req.params;
+      const userId = req.user.id;
 
-      if (!/^[1-9]\d*$/.test(id)) {
+      if (!/^\d+$/.test(id)) {
          return res.status(400).json({
-            success: false,
-            message: "Invalid project ID",
+            message: "Invalid project ID.",
          });
       }
 
-      const project = await projectService.findProjectById(id);
+      const project = await findProjectById(id, userId);
 
       if (!project) {
          return res.status(404).json({
-            success: false,
-            message: "Project not found",
+            message: "Project not found.",
          });
       }
 
-      res.status(200).json({
-         success: true,
-         message: "Project retrieved successfully",
+      return res.status(200).json({
+         message: "Project retrieved successfully.",
          data: project,
       });
    } catch (error) {
       console.error("Get project error:", error);
 
-      res.status(500).json({
-         success: false,
-         message: "Internal server error",
+      return res.status(500).json({
+         message: "Failed to retrieve project.",
       });
    }
 };
 
+// ========================================
 // CREATE PROJECT
-export const createProject = async (req, res) => {
+// ========================================
+export const createProjectController = async (req, res) => {
    try {
-      const { user_id, name, description } = req.body;
+      const { name, description } = req.body;
 
-      if (!user_id || !name) {
-         return res.status(400).json({
-            success: false,
-            message: "User ID and project name are required",
-         });
-      }
+      // Ambil user ID dari JWT
+      const userId = req.user.id;
 
-      if (
-         typeof user_id !== "string" &&
-         typeof user_id !== "number"
-      ) {
+      if (!name || typeof name !== "string" || !name.trim()) {
          return res.status(400).json({
-            success: false,
-            message: "Invalid user ID",
-         });
-      }
-
-      if (!/^[1-9]\d*$/.test(String(user_id))) {
-         return res.status(400).json({
-            success: false,
-            message: "Invalid user ID",
-         });
-      }
-
-      if (
-         typeof name !== "string" ||
-         !name.trim()
-      ) {
-         return res.status(400).json({
-            success: false,
-            message: "Project name is required",
+            message: "Project name is required.",
          });
       }
 
@@ -101,59 +85,48 @@ export const createProject = async (req, res) => {
          typeof description !== "string"
       ) {
          return res.status(400).json({
-            success: false,
-            message: "Invalid project description",
+            message: "Description must be a string.",
          });
       }
 
-      const project = await projectService.createProject({
-         user_id,
+      const project = await createProject({
+         userId,
          name: name.trim(),
          description: description?.trim() || null,
       });
 
-      res.status(201).json({
-         success: true,
-         message: "Project created successfully",
+      return res.status(201).json({
+         message: "Project created successfully.",
          data: project,
       });
    } catch (error) {
       console.error("Create project error:", error);
 
-      if (error.code === "23503") {
-         return res.status(404).json({
-            success: false,
-            message: "User not found",
-         });
-      }
-
-      res.status(500).json({
-         success: false,
-         message: "Internal server error",
+      return res.status(500).json({
+         message: "Failed to create project.",
       });
    }
 };
 
+// ========================================
 // UPDATE PROJECT
-export const updateProject = async (req, res) => {
+// ========================================
+export const updateProjectController = async (req, res) => {
    try {
       const { id } = req.params;
       const { name, description } = req.body;
 
-      if (!/^[1-9]\d*$/.test(id)) {
+      const userId = req.user.id;
+
+      if (!/^\d+$/.test(id)) {
          return res.status(400).json({
-            success: false,
-            message: "Invalid project ID",
+            message: "Invalid project ID.",
          });
       }
 
-      if (
-         typeof name !== "string" ||
-         !name.trim()
-      ) {
+      if (!name || typeof name !== "string" || !name.trim()) {
          return res.status(400).json({
-            success: false,
-            message: "Project name is required",
+            message: "Project name is required.",
          });
       }
 
@@ -163,70 +136,66 @@ export const updateProject = async (req, res) => {
          typeof description !== "string"
       ) {
          return res.status(400).json({
-            success: false,
-            message: "Invalid project description",
+            message: "Description must be a string.",
          });
       }
 
-      const project = await projectService.updateProject(id, {
+      const project = await updateProject({
+         id,
+         userId,
          name: name.trim(),
          description: description?.trim() || null,
       });
 
       if (!project) {
          return res.status(404).json({
-            success: false,
-            message: "Project not found",
+            message: "Project not found.",
          });
       }
 
-      res.status(200).json({
-         success: true,
-         message: "Project updated successfully",
+      return res.status(200).json({
+         message: "Project updated successfully.",
          data: project,
       });
    } catch (error) {
       console.error("Update project error:", error);
 
-      res.status(500).json({
-         success: false,
-         message: "Internal server error",
+      return res.status(500).json({
+         message: "Failed to update project.",
       });
    }
 };
 
+// ========================================
 // DELETE PROJECT
-export const deleteProject = async (req, res) => {
+// ========================================
+export const deleteProjectController = async (req, res) => {
    try {
       const { id } = req.params;
+      const userId = req.user.id;
 
-      if (!/^[1-9]\d*$/.test(id)) {
+      if (!/^\d+$/.test(id)) {
          return res.status(400).json({
-            success: false,
-            message: "Invalid project ID",
+            message: "Invalid project ID.",
          });
       }
 
-      const project = await projectService.deleteProject(id);
+      const deletedProject = await deleteProject(id, userId);
 
-      if (!project) {
+      if (!deletedProject) {
          return res.status(404).json({
-            success: false,
-            message: "Project not found",
+            message: "Project not found.",
          });
       }
 
-      res.status(200).json({
-         success: true,
-         message: "Project deleted successfully",
-         data: project,
+      return res.status(200).json({
+         message: "Project deleted successfully.",
       });
    } catch (error) {
       console.error("Delete project error:", error);
 
-      res.status(500).json({
-         success: false,
-         message: "Internal server error",
+      return res.status(500).json({
+         message: "Failed to delete project.",
       });
    }
 };

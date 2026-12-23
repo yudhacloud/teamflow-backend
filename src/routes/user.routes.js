@@ -7,8 +7,12 @@ import {
    updateUser,
    deleteUser,
 } from "../controllers/user.controller.js";
+import { authenticate } from "../middlewares/auth.middleware.js";
+
 
 const router = express.Router();
+// Semua endpoint di bawah ini wajib login
+router.use(authenticate);
 
 router.get("/", getUsers);
 router.get("/:id", getUserById);

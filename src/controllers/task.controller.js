@@ -1,332 +1,312 @@
-import * as taskService from "../services/task.service.js";
+import {
+   findAllTasks,
+   findTaskById,
+   createTask,
+   updateTask,
+   deleteTask,
+} from "../services/task.service.js";
 
-const validId = (id) => /^[1-9]\d*$/.test(String(id));
+const allowedStatuses = [
+   "TODO",
+   "IN_PROGRESS",
+   "DONE",
+];
 
-const validStatuses = ["TODO", "IN_PROGRESS", "DONE"];
-const validPriorities = ["LOW", "MEDIUM", "HIGH"];
+const allowedPriorities = [
+   "LOW",
+   "MEDIUM",
+   "HIGH",
+];
 
+// Validasi ID numerik positif
+const isValidId = (value) => {
+   return /^\d+$/.test(String(value));
+};
+
+// ========================================
 // GET ALL TASKS
+// ========================================
 export const getTasks = async (req, res) => {
    try {
-      const tasks = await taskService.findAllTasks();
+      const userId = req.user.id;
 
-      res.status(200).json({
-         success: true,
-         message: "Tasks retrieved successfully",
+      const tasks = await findAllTasks(userId);
+
+      return res.status(200).json({
+         message: "Tasks retrieved successfully.",
          data: tasks,
       });
    } catch (error) {
       console.error("Get tasks error:", error);
 
-      res.status(500).json({
-         success: false,
-         message: "Internal server error",
+      return res.status(500).json({
+         message: "Failed to retrieve tasks.",
       });
    }
 };
 
+// ========================================
 // GET TASK BY ID
+// ========================================
 export const getTaskById = async (req, res) => {
    try {
       const { id } = req.params;
+      const userId = req.user.id;
 
-      if (!validId(id)) {
+      if (!isValidId(id)) {
          return res.status(400).json({
-            success: false,
-            message: "Invalid task ID",
+            message: "Invalid task ID.",
          });
       }
 
-      const task = await taskService.findTaskById(id);
+      const task = await findTaskById(id, userId);
 
       if (!task) {
          return res.status(404).json({
-            success: false,
-            message: "Task not found",
+            message: "Task not found.",
          });
       }
 
-      res.status(200).json({
-         success: true,
-         message: "Task retrieved successfully",
+      return res.status(200).json({
+         message: "Task retrieved successfully.",
          data: task,
       });
    } catch (error) {
       console.error("Get task error:", error);
 
-      res.status(500).json({
-         success: false,
-         message: "Internal server error",
+      return res.status(500).json({
+         message: "Failed to retrieve task.",
       });
    }
 };
 
+// ========================================
 // CREATE TASK
-export const createTask = async (req, res) => {
+// ========================================
+export const createTaskController = async (req, res) => {
    try {
       const {
          project_id,
-         category_id = null,
+         category_id,
          title,
-         description = null,
+         description,
          status = "TODO",
          priority = "MEDIUM",
-         due_date = null,
+         due_date,
       } = req.body;
 
-      if (!validId(project_id)) {
+      const userId = req.user.id;
+
+      // Validasi project ID
+      if (!isValidId(project_id)) {
          return res.status(400).json({
-            success: false,
-            message: "Valid project ID is required",
+            message: "Valid project_id is required.",
          });
       }
 
+      // Validasi category ID jika dikirim
       if (
+         category_id !== undefined &&
          category_id !== null &&
-         !validId(category_id)
+         !isValidId(category_id)
       ) {
          return res.status(400).json({
-            success: false,
-            message: "Invalid category ID",
+            message: "Invalid category_id.",
          });
       }
 
+      // Validasi title
       if (
+         !title ||
          typeof title !== "string" ||
          !title.trim()
       ) {
          return res.status(400).json({
-            success: false,
-            message: "Task title is required",
+            message: "Task title is required.",
          });
       }
 
-      if (
-         description !== null &&
-         typeof description !== "string"
-      ) {
+      // Validasi status
+      if (!allowedStatuses.includes(status)) {
          return res.status(400).json({
-            success: false,
-            message: "Invalid description",
+            message: "Invalid task status.",
          });
       }
 
-      if (!validStatuses.includes(status)) {
+      // Validasi priority
+      if (!allowedPriorities.includes(priority)) {
          return res.status(400).json({
-            success: false,
-            message: "Invalid task status",
+            message: "Invalid task priority.",
          });
       }
 
-      if (!validPriorities.includes(priority)) {
-         return res.status(400).json({
-            success: false,
-            message: "Invalid task priority",
-         });
-      }
-
-      if (
-         due_date !== null &&
-         (
-            typeof due_date !== "string" ||
-            !/^\d{4}-\d{2}-\d{2}$/.test(due_date)
-         )
-      ) {
-         return res.status(400).json({
-            success: false,
-            message: "Due date must use YYYY-MM-DD format",
-         });
-      }
-
-      const task = await taskService.createTask({
-         project_id,
-         category_id,
+      // Simpan task
+      const task = await createTask({
+         userId,
+         projectId: project_id,
+         categoryId: category_id ?? null,
          title: title.trim(),
-         description,
+         description:
+            typeof description === "string"
+               ? description.trim() || null
+               : null,
          status,
          priority,
-         due_date,
+         dueDate: due_date || null,
       });
 
-      res.status(201).json({
-         success: true,
-         message: "Task created successfully",
+      if (!task) {
+         return res.status(404).json({
+            message: "Project not found.",
+         });
+      }
+
+      return res.status(201).json({
+         message: "Task created successfully.",
          data: task,
       });
    } catch (error) {
       console.error("Create task error:", error);
 
-      if (error.code === "23503") {
-         return res.status(404).json({
-            success: false,
-            message: "Project or category not found",
-         });
-      }
-
-      res.status(500).json({
-         success: false,
-         message: "Internal server error",
+      return res.status(500).json({
+         message: "Failed to create task.",
       });
    }
 };
 
+// ========================================
 // UPDATE TASK
-export const updateTask = async (req, res) => {
+// ========================================
+export const updateTaskController = async (req, res) => {
    try {
       const { id } = req.params;
 
-      if (!validId(id)) {
-         return res.status(400).json({
-            success: false,
-            message: "Invalid task ID",
-         });
-      }
-
       const {
          project_id,
-         category_id = null,
-         title,
-         description = null,
-         status,
-         priority,
-         due_date = null,
-      } = req.body;
-
-      if (!validId(project_id)) {
-         return res.status(400).json({
-            success: false,
-            message: "Valid project ID is required",
-         });
-      }
-
-      if (
-         category_id !== null &&
-         !validId(category_id)
-      ) {
-         return res.status(400).json({
-            success: false,
-            message: "Invalid category ID",
-         });
-      }
-
-      if (
-         typeof title !== "string" ||
-         !title.trim()
-      ) {
-         return res.status(400).json({
-            success: false,
-            message: "Task title is required",
-         });
-      }
-
-      if (
-         description !== null &&
-         typeof description !== "string"
-      ) {
-         return res.status(400).json({
-            success: false,
-            message: "Invalid description",
-         });
-      }
-
-      if (!validStatuses.includes(status)) {
-         return res.status(400).json({
-            success: false,
-            message: "Invalid task status",
-         });
-      }
-
-      if (!validPriorities.includes(priority)) {
-         return res.status(400).json({
-            success: false,
-            message: "Invalid task priority",
-         });
-      }
-
-      if (
-         due_date !== null &&
-         (
-            typeof due_date !== "string" ||
-            !/^\d{4}-\d{2}-\d{2}$/.test(due_date)
-         )
-      ) {
-         return res.status(400).json({
-            success: false,
-            message: "Due date must use YYYY-MM-DD format",
-         });
-      }
-
-      const task = await taskService.updateTask(id, {
-         project_id,
          category_id,
-         title: title.trim(),
+         title,
          description,
          status,
          priority,
          due_date,
+      } = req.body;
+
+      const userId = req.user.id;
+
+      // Validasi task ID
+      if (!isValidId(id)) {
+         return res.status(400).json({
+            message: "Invalid task ID.",
+         });
+      }
+
+      // Validasi project ID
+      if (!isValidId(project_id)) {
+         return res.status(400).json({
+            message: "Valid project_id is required.",
+         });
+      }
+
+      // Validasi category ID
+      if (
+         category_id !== undefined &&
+         category_id !== null &&
+         !isValidId(category_id)
+      ) {
+         return res.status(400).json({
+            message: "Invalid category_id.",
+         });
+      }
+
+      // Validasi title
+      if (
+         !title ||
+         typeof title !== "string" ||
+         !title.trim()
+      ) {
+         return res.status(400).json({
+            message: "Task title is required.",
+         });
+      }
+
+      // Validasi status
+      if (!allowedStatuses.includes(status)) {
+         return res.status(400).json({
+            message: "Invalid task status.",
+         });
+      }
+
+      // Validasi priority
+      if (!allowedPriorities.includes(priority)) {
+         return res.status(400).json({
+            message: "Invalid task priority.",
+         });
+      }
+
+      const task = await updateTask({
+         id,
+         userId,
+         projectId: project_id,
+         categoryId: category_id ?? null,
+         title: title.trim(),
+         description:
+            typeof description === "string"
+               ? description.trim() || null
+               : null,
+         status,
+         priority,
+         dueDate: due_date || null,
       });
 
       if (!task) {
          return res.status(404).json({
-            success: false,
-            message: "Task not found",
+            message: "Task or destination project not found.",
          });
       }
 
-      res.status(200).json({
-         success: true,
-         message: "Task updated successfully",
+      return res.status(200).json({
+         message: "Task updated successfully.",
          data: task,
       });
    } catch (error) {
       console.error("Update task error:", error);
 
-      if (error.code === "23503") {
-         return res.status(404).json({
-            success: false,
-            message: "Project or category not found",
-         });
-      }
-
-      res.status(500).json({
-         success: false,
-         message: "Internal server error",
+      return res.status(500).json({
+         message: "Failed to update task.",
       });
    }
 };
 
+// ========================================
 // DELETE TASK
-export const deleteTask = async (req, res) => {
+// ========================================
+export const deleteTaskController = async (req, res) => {
    try {
       const { id } = req.params;
+      const userId = req.user.id;
 
-      if (!validId(id)) {
+      if (!isValidId(id)) {
          return res.status(400).json({
-            success: false,
-            message: "Invalid task ID",
+            message: "Invalid task ID.",
          });
       }
 
-      const task = await taskService.deleteTask(id);
+      const deletedTask = await deleteTask(id, userId);
 
-      if (!task) {
+      if (!deletedTask) {
          return res.status(404).json({
-            success: false,
-            message: "Task not found",
+            message: "Task not found.",
          });
       }
 
-      res.status(200).json({
-         success: true,
-         message: "Task deleted successfully",
-         data: task,
+      return res.status(200).json({
+         message: "Task deleted successfully.",
       });
    } catch (error) {
       console.error("Delete task error:", error);
 
-      res.status(500).json({
-         success: false,
-         message: "Internal server error",
+      return res.status(500).json({
+         message: "Failed to delete task.",
       });
    }
 };

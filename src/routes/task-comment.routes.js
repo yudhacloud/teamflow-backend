@@ -1,17 +1,32 @@
+
 import express from "express";
 
 import {
    getTaskComments,
-   createTaskComment,
-   deleteTaskComment,
+   createTaskCommentController,
+   deleteTaskCommentController,
 } from "../controllers/task-comment.controller.js";
+
+import { authenticate } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
 
-router.get("/tasks/:taskId/comments", getTaskComments);
+// Semua endpoint komentar wajib memiliki JWT.
+router.use(authenticate);
 
-router.post("/tasks/:taskId/comments", createTaskComment);
+router.get(
+   "/tasks/:taskId/comments",
+   getTaskComments
+);
 
-router.delete("/comments/:id", deleteTaskComment);
+router.post(
+   "/tasks/:taskId/comments",
+   createTaskCommentController
+);
+
+router.delete(
+   "/comments/:id",
+   deleteTaskCommentController
+);
 
 export default router;

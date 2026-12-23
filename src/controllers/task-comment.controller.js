@@ -1,119 +1,130 @@
-import * as commentService from "../services/task-comment.service.js";
 
-const validId = (id) => /^[1-9]\d*$/.test(String(id));
+import {
+   isTaskOwnedByUser,
+   findCommentsByTask,
+   createTaskComment,
+   deleteTaskComment,
+} from "../services/task-comment.service.js";
 
-// GET COMMENTS
+// GET /api/tasks/:taskId/comments
 export const getTaskComments = async (req, res) => {
    try {
       const { taskId } = req.params;
+      const userId = req.user.id;
 
-      if (!validId(taskId)) {
+      if (!/^\d+$/.test(taskId)) {
          return res.status(400).json({
-            success: false,
-            message: "Invalid task ID",
+            message: "Task ID tidak valid.",
          });
       }
 
-      const comments = await commentService.findCommentsByTask(taskId);
+      const isOwned = await isTaskOwnedByUser(taskId, userId);
 
-      res.status(200).json({
-         success: true,
-         message: "Comments retrieved successfully",
+      if (!isOwned) {
+         return res.status(404).json({
+            message: "Task tidak ditemukan.",
+         });
+      }
+
+      const comments = await findCommentsByTask(taskId, userId);
+
+      return res.status(200).json({
+         message: "Berhasil mengambil komentar.",
          data: comments,
       });
    } catch (error) {
-      console.error("Get comments error:", error);
+      console.error("Get task comments error:", error);
 
-      res.status(500).json({
-         success: false,
-         message: "Internal server error",
+      return res.status(500).json({
+         message: "Terjadi kesalahan pada server.",
       });
    }
 };
 
-// CREATE COMMENT
-export const createTaskComment = async (req, res) => {
+// POST /api/tasks/:taskId/comments
+export const createTaskCommentController = async (req, res) => {
    try {
       const { taskId } = req.params;
-      const { user_id, comment } = req.body;
+      const { comment } = req.body;
+      const userId = req.user.id;
 
-      if (!validId(taskId) || !validId(user_id)) {
+      if (!/^\d+$/.test(taskId)) {
          return res.status(400).json({
-            success: false,
-            message: "Valid task ID and user ID are required",
+            message: "Task ID tidak valid.",
          });
       }
 
       if (
          typeof comment !== "string" ||
-         !comment.trim()
+         comment.trim().length === 0
       ) {
          return res.status(400).json({
-            success: false,
-            message: "Comment cannot be empty",
+            message: "Komentar wajib diisi.",
          });
       }
 
-      const newComment = await commentService.createComment({
-         task_id: taskId,
-         user_id,
+      const isOwned = await isTaskOwnedByUser(taskId, userId);
+
+      if (!isOwned) {
+         return res.status(404).json({
+            message: "Task tidak ditemukan.",
+         });
+      }
+
+      const newComment = await createTaskComment({
+         taskId,
+         userId,
          comment: comment.trim(),
       });
 
-      res.status(201).json({
-         success: true,
-         message: "Comment created successfully",
-         data: newComment,
-      });
-   } catch (error) {
-      console.error("Create comment error:", error);
-
-      if (error.code === "23503") {
+      if (!newComment) {
          return res.status(404).json({
-            success: false,
-            message: "Task or user not found",
+            message: "Task tidak ditemukan.",
          });
       }
 
-      res.status(500).json({
-         success: false,
-         message: "Internal server error",
+      return res.status(201).json({
+         message: "Komentar berhasil dibuat.",
+         data: newComment,
+      });
+   } catch (error) {
+      console.error("Create task comment error:", error);
+
+      return res.status(500).json({
+         message: "Terjadi kesalahan pada server.",
       });
    }
 };
 
-// DELETE COMMENT
-export const deleteTaskComment = async (req, res) => {
+// DELETE /api/comments/:id
+export const deleteTaskCommentController = async (req, res) => {
    try {
       const { id } = req.params;
+      const userId = req.user.id;
 
-      if (!validId(id)) {
+      if (!/^\d+$/.test(id)) {
          return res.status(400).json({
-            success: false,
-            message: "Invalid comment ID",
+            message: "Comment ID tidak valid.",
          });
       }
 
-      const comment = await commentService.deleteComment(id);
+      const deletedComment = await deleteTaskComment(id, userId);
 
-      if (!comment) {
+      if (!deletedComment) {
          return res.status(404).json({
-            success: false,
-            message: "Comment not found",
+            message: "Komentar tidak ditemukan atau tidak memiliki akses.",
          });
       }
 
-      res.status(200).json({
-         success: true,
-         message: "Comment deleted successfully",
-         data: comment,
+      return res.status(200).json({
+         message: "Komentar berhasil dihapus.",
+         data: deletedComment,
       });
    } catch (error) {
-      console.error("Delete comment error:", error);
+      console.error("Delete task comment error:", error);
 
-      res.status(500).json({
-         success: false,
-         message: "Internal server error",
+      return res.status(500).json({
+         message: "Terjadi kesalahan pada server.",
       });
    }
 };

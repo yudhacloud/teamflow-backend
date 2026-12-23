@@ -1,49 +1,109 @@
+
 import pool from "../config/database.js";
 
-// GET ASSIGNEES BY TASK
-export const findAssigneesByTask = async (taskId) => {
+// Memastikan task dimiliki oleh user yang sedang login.
+export const isTaskOwnedByUser = async (taskId, userId) => {
    const result = await pool.query(
       `
-        SELECT
-            u.id,
-            u.name,
-            u.email,
-            ta.assigned_at
-        FROM task_assignees ta
-        INNER JOIN users u ON ta.user_id = u.id
-        WHERE ta.task_id = $1
-        ORDER BY ta.assigned_at ASC
-        `,
-      [taskId]
+    SELECT t.id
+    FROM tasks t
+    JOIN projects p ON p.id = t.project_id
+    WHERE t.id = $1
+      AND p.user_id = $2
+    `,
+      [taskId, userId]
+   );
+
+   return result.rows.length > 0;
+};
+
+// Memastikan user yang akan ditugaskan tersedia.
+export const isUserExists = async (userId) => {
+   const result = await pool.query(
+      `
+    SELECT id
+    FROM users
+    WHERE id = $1
+    `,
+      [userId]
+   );
+
+   return result.rows.length > 0;
+};
+
+// Mengambil seluruh anggota yang ditugaskan pada task.
+export const findAssigneesByTask = async (taskId, userId) => {
+   const result = await pool.query(
+      `
+    SELECT
+      ta.task_id,
+      ta.user_id,
+      ta.assigned_at,
+      u.name AS user_name,
+      u.email AS user_email
+    FROM task_assignees ta
+    JOIN users u ON u.id = ta.user_id
+    JOIN tasks t ON t.id = ta.task_id
+    JOIN projects p ON p.id = t.project_id
+    WHERE ta.task_id = $1
+      AND p.user_id = $2
+    ORDER BY ta.assigned_at ASC
+    `,
+      [taskId, userId]
    );
 
    return result.rows;
 };
 
-// ASSIGN USER TO TASK
-export const assignUserToTask = async (taskId, userId) => {
+// Menambahkan anggota ke task.
+export const assignUserToTask = async ({
+   taskId,
+   ownerId,
+   assigneeId,
+}) => {
    const result = await pool.query(
       `
-        INSERT INTO task_assignees (task_id, user_id)
-        VALUES ($1, $2)
-        RETURNING task_id, user_id, assigned_at
-        `,
-      [taskId, userId]
+    INSERT INTO task_assignees (
+      task_id,
+      user_id
+    )
+    SELECT
+      t.id,
+      u.id
+    FROM tasks t
+    JOIN projects p ON p.id = t.project_id
+    CROSS JOIN users u
+    WHERE t.id = $1
+      AND p.user_id = $2
+      AND u.id = $3
+    ON CONFLICT (task_id, user_id) DO NOTHING
+    RETURNING *
+    `,
+      [taskId, ownerId, assigneeId]
    );
 
    return result.rows[0];
 };
 
-// REMOVE USER FROM TASK
-export const removeUserFromTask = async (taskId, userId) => {
+// Menghapus anggota dari task.
+export const removeUserFromTask = async ({
+   taskId,
+   ownerId,
+   assigneeId,
+}) => {
    const result = await pool.query(
       `
-        DELETE FROM task_assignees
-        WHERE task_id = $1 AND user_id = $2
-        RETURNING task_id, user_id
-        `,
-      [taskId, userId]
+    DELETE FROM task_assignees ta
+    USING tasks t, projects p
+    WHERE ta.task_id = $1
+      AND ta.user_id = $3
+      AND ta.task_id = t.id
+      AND t.project_id = p.id
+      AND p.user_id = $2
+    RETURNING ta.*
+    `,
+      [taskId, ownerId, assigneeId]
    );
 
-   return result.rows[0] || null;
+   return result.rows[0];
 };

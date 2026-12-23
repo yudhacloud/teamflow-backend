@@ -1,118 +1,154 @@
-import * as assigneeService from "../services/task-assignee.service.js";
 
-const validId = (id) => /^[1-9]\d*$/.test(String(id));
+import {
+   isTaskOwnedByUser,
+   isUserExists,
+   findAssigneesByTask,
+   assignUserToTask,
+   removeUserFromTask,
+} from "../services/task-assignee.service.js";
 
-// GET ASSIGNEES
+// GET /api/tasks/:taskId/assignees
 export const getTaskAssignees = async (req, res) => {
    try {
       const { taskId } = req.params;
+      const userId = req.user.id;
 
-      if (!validId(taskId)) {
+      if (!/^\d+$/.test(taskId)) {
          return res.status(400).json({
-            success: false,
-            message: "Invalid task ID",
+            message: "Task ID tidak valid.",
          });
       }
 
-      const assignees = await assigneeService.findAssigneesByTask(taskId);
+      const isOwned = await isTaskOwnedByUser(taskId, userId);
 
-      res.status(200).json({
-         success: true,
-         message: "Task assignees retrieved successfully",
+      if (!isOwned) {
+         return res.status(404).json({
+            message: "Task tidak ditemukan.",
+         });
+      }
+
+      const assignees = await findAssigneesByTask(taskId, userId);
+
+      return res.status(200).json({
+         message: "Berhasil mengambil daftar assignees.",
          data: assignees,
       });
    } catch (error) {
       console.error("Get task assignees error:", error);
 
-      res.status(500).json({
-         success: false,
-         message: "Internal server error",
+      return res.status(500).json({
+         message: "Terjadi kesalahan pada server.",
       });
    }
 };
 
-// ASSIGN USER
+// POST /api/tasks/:taskId/assignees
 export const assignUser = async (req, res) => {
    try {
       const { taskId } = req.params;
-      const { user_id } = req.body;
+      const { user_id: assigneeId } = req.body;
+      const ownerId = req.user.id;
 
-      if (!validId(taskId) || !validId(user_id)) {
+      if (!/^\d+$/.test(taskId)) {
          return res.status(400).json({
-            success: false,
-            message: "Valid task ID and user ID are required",
+            message: "Task ID tidak valid.",
          });
       }
 
-      const assignment = await assigneeService.assignUserToTask(
-         taskId,
-         user_id
-      );
+      if (
+         assigneeId === undefined ||
+         !/^\d+$/.test(String(assigneeId))
+      ) {
+         return res.status(400).json({
+            message: "User ID yang akan ditugaskan tidak valid.",
+         });
+      }
 
-      res.status(201).json({
-         success: true,
-         message: "User assigned to task successfully",
+      const isOwned = await isTaskOwnedByUser(taskId, ownerId);
+
+      if (!isOwned) {
+         return res.status(404).json({
+            message: "Task tidak ditemukan.",
+         });
+      }
+
+      const userExists = await isUserExists(assigneeId);
+
+      if (!userExists) {
+         return res.status(404).json({
+            message: "User yang akan ditugaskan tidak ditemukan.",
+         });
+      }
+
+      const assignment = await assignUserToTask({
+         taskId,
+         ownerId,
+         assigneeId,
+      });
+
+      if (!assignment) {
+         return res.status(409).json({
+            message: "User tersebut sudah ditugaskan pada task ini.",
+         });
+      }
+
+      return res.status(201).json({
+         message: "User berhasil ditugaskan.",
          data: assignment,
       });
    } catch (error) {
       console.error("Assign user error:", error);
 
-      if (error.code === "23503") {
-         return res.status(404).json({
-            success: false,
-            message: "Task or user not found",
-         });
-      }
-
-      if (error.code === "23505") {
-         return res.status(409).json({
-            success: false,
-            message: "User is already assigned to this task",
-         });
-      }
-
-      res.status(500).json({
-         success: false,
-         message: "Internal server error",
+      return res.status(500).json({
+         message: "Terjadi kesalahan pada server.",
       });
    }
 };
 
-// REMOVE USER
+// DELETE /api/tasks/:taskId/assignees/:userId
 export const removeAssignee = async (req, res) => {
    try {
-      const { taskId, userId } = req.params;
+      const { taskId, userId: assigneeId } = req.params;
+      const ownerId = req.user.id;
 
-      if (!validId(taskId) || !validId(userId)) {
+      if (
+         !/^\d+$/.test(taskId) ||
+         !/^\d+$/.test(assigneeId)
+      ) {
          return res.status(400).json({
-            success: false,
-            message: "Invalid task ID or user ID",
+            message: "Task ID atau User ID tidak valid.",
          });
       }
 
-      const assignment = await assigneeService.removeUserFromTask(
-         taskId,
-         userId
-      );
+      const isOwned = await isTaskOwnedByUser(taskId, ownerId);
 
-      if (!assignment) {
+      if (!isOwned) {
          return res.status(404).json({
-            success: false,
-            message: "Task assignment not found",
+            message: "Task tidak ditemukan.",
          });
       }
 
-      res.status(200).json({
-         success: true,
-         message: "User removed from task successfully",
-         data: assignment,
+      const removedAssignment = await removeUserFromTask({
+         taskId,
+         ownerId,
+         assigneeId,
+      });
+
+      if (!removedAssignment) {
+         return res.status(404).json({
+            message: "Assignee tidak ditemukan pada task ini.",
+         });
+      }
+
+      return res.status(200).json({
+         message: "Assignee berhasil dihapus dari task.",
+         data: removedAssignment,
       });
    } catch (error) {
       console.error("Remove assignee error:", error);
 
-      res.status(500).json({
-         success: false,
-         message: "Internal server error",
+      return res.status(500).json({
+         message: "Terjadi kesalahan pada server.",
       });
    }
 };
