@@ -1,22 +1,6 @@
 
 import pool from "../config/database.js";
 
-// Memastikan task dimiliki oleh user yang sedang login.
-export const isTaskOwnedByUser = async (taskId, userId) => {
-   const result = await pool.query(
-      `
-    SELECT t.id
-    FROM tasks t
-    JOIN projects p ON p.id = t.project_id
-    WHERE t.id = $1
-      AND p.user_id = $2
-    `,
-      [taskId, userId]
-   );
-
-   return result.rows.length > 0;
-};
-
 // Memastikan user yang akan ditugaskan tersedia.
 export const isUserExists = async (userId) => {
    const result = await pool.query(
@@ -24,6 +8,7 @@ export const isUserExists = async (userId) => {
     SELECT id
     FROM users
     WHERE id = $1
+      AND role = 'MEMBER'
     `,
       [userId]
    );
@@ -32,7 +17,7 @@ export const isUserExists = async (userId) => {
 };
 
 // Mengambil seluruh anggota yang ditugaskan pada task.
-export const findAssigneesByTask = async (taskId, userId) => {
+export const findAssigneesByTask = async (taskId, userId, role) => {
    const result = await pool.query(
       `
     SELECT
@@ -46,10 +31,22 @@ export const findAssigneesByTask = async (taskId, userId) => {
     JOIN tasks t ON t.id = ta.task_id
     JOIN projects p ON p.id = t.project_id
     WHERE ta.task_id = $1
-      AND p.user_id = $2
+      AND (
+        $3 = 'ADMIN'
+        OR ($3 = 'PROJECT_OWNER' AND p.user_id = $2)
+        OR (
+          $3 = 'MEMBER'
+          AND EXISTS (
+            SELECT 1
+            FROM task_assignees own_assignment
+            WHERE own_assignment.task_id = t.id
+              AND own_assignment.user_id = $2
+          )
+        )
+      )
     ORDER BY ta.assigned_at ASC
     `,
-      [taskId, userId]
+      [taskId, userId, role]
    );
 
    return result.rows;
@@ -59,6 +56,7 @@ export const findAssigneesByTask = async (taskId, userId) => {
 export const assignUserToTask = async ({
    taskId,
    ownerId,
+   ownerRole,
    assigneeId,
 }) => {
    const result = await pool.query(
@@ -74,12 +72,13 @@ export const assignUserToTask = async ({
     JOIN projects p ON p.id = t.project_id
     CROSS JOIN users u
     WHERE t.id = $1
-      AND p.user_id = $2
+      AND ($4 = 'ADMIN' OR p.user_id = $2)
       AND u.id = $3
+      AND u.role = 'MEMBER'
     ON CONFLICT (task_id, user_id) DO NOTHING
     RETURNING *
     `,
-      [taskId, ownerId, assigneeId]
+      [taskId, ownerId, assigneeId, ownerRole]
    );
 
    return result.rows[0];
@@ -89,6 +88,7 @@ export const assignUserToTask = async ({
 export const removeUserFromTask = async ({
    taskId,
    ownerId,
+   ownerRole,
    assigneeId,
 }) => {
    const result = await pool.query(
@@ -99,10 +99,10 @@ export const removeUserFromTask = async ({
       AND ta.user_id = $3
       AND ta.task_id = t.id
       AND t.project_id = p.id
-      AND p.user_id = $2
+      AND ($4 = 'ADMIN' OR p.user_id = $2)
     RETURNING ta.*
     `,
-      [taskId, ownerId, assigneeId]
+      [taskId, ownerId, assigneeId, ownerRole]
    );
 
    return result.rows[0];

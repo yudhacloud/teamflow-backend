@@ -14,8 +14,8 @@ export const findUserByEmail = async (email) => {
 
 export const createUser = async ({ name, email, password }) => {
    const query = `
-    INSERT INTO users (name, email, password)
-    VALUES ($1, $2, $3)
+     INSERT INTO users (name, email, password, role)
+     VALUES ($1, $2, $3, 'MEMBER')
     RETURNING id, name, email, role, created_at
   `;
 

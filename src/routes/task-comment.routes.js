@@ -11,21 +11,21 @@ import { authenticate } from "../middlewares/auth.middleware.js";
 
 const router = express.Router();
 
-// Semua endpoint komentar wajib memiliki JWT.
-router.use(authenticate);
-
 router.get(
    "/tasks/:taskId/comments",
+   authenticate,
    getTaskComments
 );
 
 router.post(
    "/tasks/:taskId/comments",
+   authenticate,
    createTaskCommentController
 );
 
 router.delete(
    "/comments/:id",
+   authenticate,
    deleteTaskCommentController
 );
 

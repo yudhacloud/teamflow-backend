@@ -1,11 +1,11 @@
 
 import {
-   isTaskOwnedByUser,
    isUserExists,
    findAssigneesByTask,
    assignUserToTask,
    removeUserFromTask,
 } from "../services/task-assignee.service.js";
+import { isTaskAccessibleByUser } from "../services/task-access.service.js";
 
 // GET /api/tasks/:taskId/assignees
 export const getTaskAssignees = async (req, res) => {
@@ -19,15 +19,24 @@ export const getTaskAssignees = async (req, res) => {
          });
       }
 
-      const isOwned = await isTaskOwnedByUser(taskId, userId);
+      const { role } = req.user;
+      const isAccessible = await isTaskAccessibleByUser(
+         taskId,
+         userId,
+         role
+      );
 
-      if (!isOwned) {
+      if (!isAccessible) {
          return res.status(404).json({
             message: "Task tidak ditemukan.",
          });
       }
 
-      const assignees = await findAssigneesByTask(taskId, userId);
+      const assignees = await findAssigneesByTask(
+         taskId,
+         userId,
+         role
+      );
 
       return res.status(200).json({
          message: "Berhasil mengambil daftar assignees.",
@@ -48,6 +57,7 @@ export const assignUser = async (req, res) => {
       const { taskId } = req.params;
       const { user_id: assigneeId } = req.body;
       const ownerId = req.user.id;
+      const ownerRole = req.user.role;
 
       if (!/^\d+$/.test(taskId)) {
          return res.status(400).json({
@@ -64,9 +74,13 @@ export const assignUser = async (req, res) => {
          });
       }
 
-      const isOwned = await isTaskOwnedByUser(taskId, ownerId);
+      const isAccessible = await isTaskAccessibleByUser(
+         taskId,
+         ownerId,
+         ownerRole
+      );
 
-      if (!isOwned) {
+      if (!isAccessible) {
          return res.status(404).json({
             message: "Task tidak ditemukan.",
          });
@@ -83,6 +97,7 @@ export const assignUser = async (req, res) => {
       const assignment = await assignUserToTask({
          taskId,
          ownerId,
+         ownerRole,
          assigneeId,
       });
 
@@ -110,6 +125,7 @@ export const removeAssignee = async (req, res) => {
    try {
       const { taskId, userId: assigneeId } = req.params;
       const ownerId = req.user.id;
+      const ownerRole = req.user.role;
 
       if (
          !/^\d+$/.test(taskId) ||
@@ -120,9 +136,13 @@ export const removeAssignee = async (req, res) => {
          });
       }
 
-      const isOwned = await isTaskOwnedByUser(taskId, ownerId);
+      const isAccessible = await isTaskAccessibleByUser(
+         taskId,
+         ownerId,
+         ownerRole
+      );
 
-      if (!isOwned) {
+      if (!isAccessible) {
          return res.status(404).json({
             message: "Task tidak ditemukan.",
          });
@@ -131,6 +151,7 @@ export const removeAssignee = async (req, res) => {
       const removedAssignment = await removeUserFromTask({
          taskId,
          ownerId,
+         ownerRole,
          assigneeId,
       });
 

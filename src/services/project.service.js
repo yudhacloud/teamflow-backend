@@ -2,9 +2,9 @@ import pool from "../config/database.js";
 
 // ========================================
 // GET ALL PROJECTS
-// Mengambil semua project milik user
+// Admin melihat semua project; project owner hanya melihat project miliknya.
 // ========================================
-export const findAllProjects = async (userId) => {
+export const findAllProjects = async (userId, role) => {
    const query = `
     SELECT
       p.id,
@@ -15,11 +15,12 @@ export const findAllProjects = async (userId) => {
       u.name AS owner_name
     FROM projects p
     INNER JOIN users u ON p.user_id = u.id
-    WHERE p.user_id = $1
+    WHERE $2 = 'ADMIN'
+       OR p.user_id = $1
     ORDER BY p.created_at DESC
   `;
 
-   const result = await pool.query(query, [userId]);
+   const result = await pool.query(query, [userId, role]);
 
    return result.rows;
 };
@@ -28,7 +29,7 @@ export const findAllProjects = async (userId) => {
 // GET PROJECT BY ID
 // Mengambil project berdasarkan ID dan pemilik
 // ========================================
-export const findProjectById = async (id, userId) => {
+export const findProjectById = async (id, userId, role) => {
    const query = `
     SELECT
       p.id,
@@ -40,15 +41,40 @@ export const findProjectById = async (id, userId) => {
     FROM projects p
     INNER JOIN users u ON p.user_id = u.id
     WHERE p.id = $1
-      AND p.user_id = $2
+      AND ($3 = 'ADMIN' OR p.user_id = $2)
   `;
 
    const result = await pool.query(query, [
       id,
       userId,
+      role,
    ]);
 
    return result.rows[0];
+};
+
+// Project membership is derived from task assignments because the schema has no project_members table.
+export const findProjectMembers = async (projectId, userId, role) => {
+   const result = await pool.query(
+      `
+    SELECT DISTINCT
+      u.id,
+      u.name,
+      u.email,
+      u.role
+    FROM task_assignees ta
+    JOIN tasks t ON t.id = ta.task_id
+    JOIN projects p ON p.id = t.project_id
+    JOIN users u ON u.id = ta.user_id
+    WHERE p.id = $1
+      AND ($3 = 'ADMIN' OR p.user_id = $2)
+      AND u.role = 'MEMBER'
+    ORDER BY u.name ASC, u.id ASC
+    `,
+      [projectId, userId, role]
+   );
+
+   return result.rows;
 };
 
 // ========================================
@@ -86,11 +112,12 @@ export const createProject = async ({
 
 // ========================================
 // UPDATE PROJECT
-// Hanya pemilik project yang boleh mengubah
+// Admin may update any project; project owners may update only their own.
 // ========================================
 export const updateProject = async ({
    id,
    userId,
+   role,
    name,
    description,
 }) => {
@@ -100,7 +127,7 @@ export const updateProject = async ({
       name = $1,
       description = $2
     WHERE id = $3
-      AND user_id = $4
+      AND ($5 = 'ADMIN' OR user_id = $4)
     RETURNING
       id,
       user_id,
@@ -114,6 +141,7 @@ export const updateProject = async ({
       description,
       id,
       userId,
+      role,
    ]);
 
    return result.rows[0];
@@ -121,19 +149,20 @@ export const updateProject = async ({
 
 // ========================================
 // DELETE PROJECT
-// Hanya pemilik project yang boleh menghapus
+// Admin may delete any project; project owners may delete only their own.
 // ========================================
-export const deleteProject = async (id, userId) => {
+export const deleteProject = async (id, userId, role) => {
    const query = `
     DELETE FROM projects
     WHERE id = $1
-      AND user_id = $2
+      AND ($3 = 'ADMIN' OR user_id = $2)
     RETURNING id
   `;
 
    const result = await pool.query(query, [
       id,
       userId,
+      role,
    ]);
 
    return result.rows[0];

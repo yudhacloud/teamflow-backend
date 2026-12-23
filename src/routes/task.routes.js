@@ -5,10 +5,12 @@ import {
    getTaskById,
    createTaskController,
    updateTaskController,
+   updateTaskStatusController,
    deleteTaskController,
 } from "../controllers/task.controller.js";
 
 import { authenticate } from "../middlewares/auth.middleware.js";
+import { authorizeRoles } from "../middlewares/role.middleware.js";
 
 const router = express.Router();
 
@@ -22,12 +24,26 @@ router.get("/", getTasks);
 router.get("/:id", getTaskById);
 
 // CREATE task
-router.post("/", createTaskController);
+router.post(
+   "/",
+   authorizeRoles("ADMIN", "PROJECT_OWNER"),
+   createTaskController
+);
 
 // UPDATE task
-router.put("/:id", updateTaskController);
+router.put(
+   "/:id",
+   authorizeRoles("ADMIN", "PROJECT_OWNER"),
+   updateTaskController
+);
+
+router.patch("/:id/status", updateTaskStatusController);
 
 // DELETE task
-router.delete("/:id", deleteTaskController);
+router.delete(
+   "/:id",
+   authorizeRoles("ADMIN", "PROJECT_OWNER"),
+   deleteTaskController
+);
 
 export default router;

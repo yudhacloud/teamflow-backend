@@ -1,6 +1,7 @@
 import {
    findAllProjects,
    findProjectById,
+   findProjectMembers,
    createProject,
    updateProject,
    deleteProject,
@@ -12,8 +13,9 @@ import {
 export const getProjects = async (req, res) => {
    try {
       const userId = req.user.id;
+      const { role } = req.user;
 
-      const projects = await findAllProjects(userId);
+      const projects = await findAllProjects(userId, role);
 
       return res.status(200).json({
          message: "Projects retrieved successfully.",
@@ -35,6 +37,7 @@ export const getProjectById = async (req, res) => {
    try {
       const { id } = req.params;
       const userId = req.user.id;
+      const { role } = req.user;
 
       if (!/^\d+$/.test(id)) {
          return res.status(400).json({
@@ -42,7 +45,7 @@ export const getProjectById = async (req, res) => {
          });
       }
 
-      const project = await findProjectById(id, userId);
+      const project = await findProjectById(id, userId, role);
 
       if (!project) {
          return res.status(404).json({
@@ -59,6 +62,40 @@ export const getProjectById = async (req, res) => {
 
       return res.status(500).json({
          message: "Failed to retrieve project.",
+      });
+   }
+};
+
+export const getProjectMembers = async (req, res) => {
+   try {
+      const { id } = req.params;
+      const { id: userId, role } = req.user;
+
+      if (!/^[1-9]\d*$/.test(id)) {
+         return res.status(400).json({
+            message: "Invalid project ID.",
+         });
+      }
+
+      const project = await findProjectById(id, userId, role);
+
+      if (!project) {
+         return res.status(404).json({
+            message: "Project not found.",
+         });
+      }
+
+      const members = await findProjectMembers(id, userId, role);
+
+      return res.status(200).json({
+         message: "Project members retrieved successfully.",
+         data: members,
+      });
+   } catch (error) {
+      console.error("Get project members error:", error);
+
+      return res.status(500).json({
+         message: "Failed to retrieve project members.",
       });
    }
 };
@@ -143,6 +180,7 @@ export const updateProjectController = async (req, res) => {
       const project = await updateProject({
          id,
          userId,
+         role: req.user.role,
          name: name.trim(),
          description: description?.trim() || null,
       });
@@ -173,6 +211,7 @@ export const deleteProjectController = async (req, res) => {
    try {
       const { id } = req.params;
       const userId = req.user.id;
+      const { role } = req.user;
 
       if (!/^\d+$/.test(id)) {
          return res.status(400).json({
@@ -180,7 +219,7 @@ export const deleteProjectController = async (req, res) => {
          });
       }
 
-      const deletedProject = await deleteProject(id, userId);
+      const deletedProject = await deleteProject(id, userId, role);
 
       if (!deletedProject) {
          return res.status(404).json({

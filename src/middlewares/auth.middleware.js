@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
+import pool from "../config/database.js";
 
-export const authenticate = (req, res, next) => {
+export const authenticate = async (req, res, next) => {
    try {
       const authHeader = req.headers.authorization;
 
@@ -26,10 +27,31 @@ export const authenticate = (req, res, next) => {
          process.env.JWT_SECRET
       );
 
-      // Simpan identitas user ke request
+      if (
+         !decoded ||
+         typeof decoded !== "object" ||
+         !/^[1-9]\d*$/.test(String(decoded.sub))
+      ) {
+         return res.status(401).json({
+            message: "Token tidak valid atau sudah kedaluwarsa.",
+         });
+      }
+
+      const result = await pool.query(
+         "SELECT id, role FROM users WHERE id = $1",
+         [decoded.sub]
+      );
+      const user = result.rows[0];
+
+      if (!user) {
+         return res.status(401).json({
+            message: "User tidak ditemukan.",
+         });
+      }
+
       req.user = {
-         id: decoded.sub,
-         role: decoded.role,
+         id: user.id,
+         role: user.role,
       };
 
       next();

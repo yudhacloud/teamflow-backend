@@ -1,16 +1,17 @@
 
 import {
-   isTaskOwnedByUser,
    findCommentsByTask,
    createTaskComment,
    deleteTaskComment,
 } from "../services/task-comment.service.js";
+import { isTaskAccessibleByUser } from "../services/task-access.service.js";
 
 // GET /api/tasks/:taskId/comments
 export const getTaskComments = async (req, res) => {
    try {
       const { taskId } = req.params;
       const userId = req.user.id;
+      const { role } = req.user;
 
       if (!/^\d+$/.test(taskId)) {
          return res.status(400).json({
@@ -18,15 +19,19 @@ export const getTaskComments = async (req, res) => {
          });
       }
 
-      const isOwned = await isTaskOwnedByUser(taskId, userId);
+      const isAccessible = await isTaskAccessibleByUser(
+         taskId,
+         userId,
+         role
+      );
 
-      if (!isOwned) {
+      if (!isAccessible) {
          return res.status(404).json({
             message: "Task tidak ditemukan.",
          });
       }
 
-      const comments = await findCommentsByTask(taskId, userId);
+      const comments = await findCommentsByTask(taskId, userId, role);
 
       return res.status(200).json({
          message: "Berhasil mengambil komentar.",
@@ -47,6 +52,7 @@ export const createTaskCommentController = async (req, res) => {
       const { taskId } = req.params;
       const { comment } = req.body;
       const userId = req.user.id;
+      const { role } = req.user;
 
       if (!/^\d+$/.test(taskId)) {
          return res.status(400).json({
@@ -63,9 +69,13 @@ export const createTaskCommentController = async (req, res) => {
          });
       }
 
-      const isOwned = await isTaskOwnedByUser(taskId, userId);
+      const isAccessible = await isTaskAccessibleByUser(
+         taskId,
+         userId,
+         role
+      );
 
-      if (!isOwned) {
+      if (!isAccessible) {
          return res.status(404).json({
             message: "Task tidak ditemukan.",
          });
@@ -74,6 +84,7 @@ export const createTaskCommentController = async (req, res) => {
       const newComment = await createTaskComment({
          taskId,
          userId,
+         role,
          comment: comment.trim(),
       });
 
@@ -101,6 +112,7 @@ export const deleteTaskCommentController = async (req, res) => {
    try {
       const { id } = req.params;
       const userId = req.user.id;
+      const { role } = req.user;
 
       if (!/^\d+$/.test(id)) {
          return res.status(400).json({
@@ -108,7 +120,7 @@ export const deleteTaskCommentController = async (req, res) => {
          });
       }
 
-      const deletedComment = await deleteTaskComment(id, userId);
+      const deletedComment = await deleteTaskComment(id, userId, role);
 
       if (!deletedComment) {
          return res.status(404).json({

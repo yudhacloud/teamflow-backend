@@ -8,24 +8,27 @@ import {
 } from "../controllers/task-assignee.controller.js";
 
 import { authenticate } from "../middlewares/auth.middleware.js";
+import { authorizeRoles } from "../middlewares/role.middleware.js";
 
 const router = express.Router();
 
-// Semua endpoint assignees wajib memiliki JWT.
-router.use(authenticate);
-
 router.get(
    "/tasks/:taskId/assignees",
+   authenticate,
    getTaskAssignees
 );
 
 router.post(
    "/tasks/:taskId/assignees",
+   authenticate,
+   authorizeRoles("ADMIN", "PROJECT_OWNER"),
    assignUser
 );
 
 router.delete(
    "/tasks/:taskId/assignees/:userId",
+   authenticate,
+   authorizeRoles("ADMIN", "PROJECT_OWNER"),
    removeAssignee
 );
 

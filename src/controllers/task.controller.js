@@ -3,6 +3,7 @@ import {
    findTaskById,
    createTask,
    updateTask,
+   updateTaskStatus,
    deleteTask,
 } from "../services/task.service.js";
 
@@ -29,8 +30,9 @@ const isValidId = (value) => {
 export const getTasks = async (req, res) => {
    try {
       const userId = req.user.id;
+      const { role } = req.user;
 
-      const tasks = await findAllTasks(userId);
+      const tasks = await findAllTasks(userId, role);
 
       return res.status(200).json({
          message: "Tasks retrieved successfully.",
@@ -52,6 +54,7 @@ export const getTaskById = async (req, res) => {
    try {
       const { id } = req.params;
       const userId = req.user.id;
+      const { role } = req.user;
 
       if (!isValidId(id)) {
          return res.status(400).json({
@@ -59,7 +62,7 @@ export const getTaskById = async (req, res) => {
          });
       }
 
-      const task = await findTaskById(id, userId);
+      const task = await findTaskById(id, userId, role);
 
       if (!task) {
          return res.status(404).json({
@@ -96,6 +99,7 @@ export const createTaskController = async (req, res) => {
       } = req.body;
 
       const userId = req.user.id;
+      const { role } = req.user;
 
       // Validasi project ID
       if (!isValidId(project_id)) {
@@ -153,6 +157,7 @@ export const createTaskController = async (req, res) => {
          status,
          priority,
          dueDate: due_date || null,
+         role,
       });
 
       if (!task) {
@@ -256,6 +261,7 @@ export const updateTaskController = async (req, res) => {
          status,
          priority,
          dueDate: due_date || null,
+         role: req.user.role,
       });
 
       if (!task) {
@@ -277,13 +283,11 @@ export const updateTaskController = async (req, res) => {
    }
 };
 
-// ========================================
-// DELETE TASK
-// ========================================
-export const deleteTaskController = async (req, res) => {
+export const updateTaskStatusController = async (req, res) => {
    try {
       const { id } = req.params;
-      const userId = req.user.id;
+      const { status } = req.body;
+      const { id: userId, role } = req.user;
 
       if (!isValidId(id)) {
          return res.status(400).json({
@@ -291,7 +295,54 @@ export const deleteTaskController = async (req, res) => {
          });
       }
 
-      const deletedTask = await deleteTask(id, userId);
+      if (!allowedStatuses.includes(status)) {
+         return res.status(400).json({
+            message: "Invalid task status.",
+         });
+      }
+
+      const task = await updateTaskStatus({
+         id,
+         userId,
+         role,
+         status,
+      });
+
+      if (!task) {
+         return res.status(404).json({
+            message: "Task not found or not accessible.",
+         });
+      }
+
+      return res.status(200).json({
+         message: "Task status updated successfully.",
+         data: task,
+      });
+   } catch (error) {
+      console.error("Update task status error:", error);
+
+      return res.status(500).json({
+         message: "Failed to update task status.",
+      });
+   }
+};
+
+// ========================================
+// DELETE TASK
+// ========================================
+export const deleteTaskController = async (req, res) => {
+   try {
+      const { id } = req.params;
+      const userId = req.user.id;
+      const { role } = req.user;
+
+      if (!isValidId(id)) {
+         return res.status(400).json({
+            message: "Invalid task ID.",
+         });
+      }
+
+      const deletedTask = await deleteTask(id, userId, role);
 
       if (!deletedTask) {
          return res.status(404).json({

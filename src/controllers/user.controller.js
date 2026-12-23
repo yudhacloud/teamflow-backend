@@ -1,5 +1,23 @@
 import * as userService from "../services/user.service.js";
 
+const allowedRoles = ["ADMIN", "PROJECT_OWNER", "MEMBER"];
+
+const normalizeProfile = (name, email) => {
+   if (
+      typeof name !== "string" ||
+      typeof email !== "string" ||
+      !name.trim() ||
+      !email.trim()
+   ) {
+      return null;
+   }
+
+   return {
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+   };
+};
+
 // GET ALL USERS
 export const getUsers = async (req, res) => {
    try {
@@ -14,6 +32,76 @@ export const getUsers = async (req, res) => {
       console.error("Get users error:", error);
 
       res.status(500).json({
+         success: false,
+         message: "Internal server error",
+      });
+   }
+};
+
+// GET CURRENT USER PROFILE
+export const getProfile = async (req, res) => {
+   try {
+      const user = await userService.findUserById(req.user.id);
+
+      if (!user) {
+         return res.status(404).json({
+            success: false,
+            message: "User not found",
+         });
+      }
+
+      return res.status(200).json({
+         success: true,
+         message: "Profile retrieved successfully",
+         data: user,
+      });
+   } catch (error) {
+      console.error("Get profile error:", error);
+
+      return res.status(500).json({
+         success: false,
+         message: "Internal server error",
+      });
+   }
+};
+
+// UPDATE CURRENT USER PROFILE
+export const updateProfile = async (req, res) => {
+   try {
+      const profile = normalizeProfile(req.body.name, req.body.email);
+
+      if (!profile) {
+         return res.status(400).json({
+            success: false,
+            message: "Valid name and email are required",
+         });
+      }
+
+      const user = await userService.updateUser(req.user.id, profile);
+
+      if (!user) {
+         return res.status(404).json({
+            success: false,
+            message: "User not found",
+         });
+      }
+
+      return res.status(200).json({
+         success: true,
+         message: "Profile updated successfully",
+         data: user,
+      });
+   } catch (error) {
+      console.error("Update profile error:", error);
+
+      if (error.code === "23505") {
+         return res.status(409).json({
+            success: false,
+            message: "Email already registered",
+         });
+      }
+
+      return res.status(500).json({
          success: false,
          message: "Internal server error",
       });
@@ -59,7 +147,12 @@ export const getUserById = async (req, res) => {
 // CREATE USER
 export const createUser = async (req, res) => {
    try {
-      const { name, email, password } = req.body;
+      const {
+         name,
+         email,
+         password,
+         role = "MEMBER",
+      } = req.body;
 
       if (!name || !email || !password) {
          return res.status(400).json({
@@ -84,10 +177,18 @@ export const createUser = async (req, res) => {
          });
       }
 
+      if (!allowedRoles.includes(role)) {
+         return res.status(400).json({
+            success: false,
+            message: "Invalid user role",
+         });
+      }
+
       const user = await userService.createUser({
          name: name.trim(),
          email: email.trim().toLowerCase(),
          password,
+         role,
       });
 
       res.status(201).json({
@@ -125,12 +226,9 @@ export const updateUser = async (req, res) => {
          });
       }
 
-      if (
-         typeof name !== "string" ||
-         typeof email !== "string" ||
-         !name.trim() ||
-         !email.trim()
-      ) {
+      const profile = normalizeProfile(name, email);
+
+      if (!profile) {
          return res.status(400).json({
             success: false,
             message: "Valid name and email are required",
@@ -138,8 +236,7 @@ export const updateUser = async (req, res) => {
       }
 
       const user = await userService.updateUser(id, {
-         name: name.trim(),
-         email: email.trim().toLowerCase(),
+         ...profile,
       });
 
       if (!user) {
@@ -165,6 +262,50 @@ export const updateUser = async (req, res) => {
       }
 
       res.status(500).json({
+         success: false,
+         message: "Internal server error",
+      });
+   }
+};
+
+// UPDATE USER ROLE
+export const updateUserRole = async (req, res) => {
+   try {
+      const { id } = req.params;
+      const { role } = req.body;
+
+      if (!/^[1-9]\d*$/.test(id)) {
+         return res.status(400).json({
+            success: false,
+            message: "Invalid user ID",
+         });
+      }
+
+      if (!allowedRoles.includes(role)) {
+         return res.status(400).json({
+            success: false,
+            message: "Invalid user role",
+         });
+      }
+
+      const user = await userService.updateUserRole(id, role);
+
+      if (!user) {
+         return res.status(404).json({
+            success: false,
+            message: "User not found",
+         });
+      }
+
+      return res.status(200).json({
+         success: true,
+         message: "User role updated successfully",
+         data: user,
+      });
+   } catch (error) {
+      console.error("Update user role error:", error);
+
+      return res.status(500).json({
          success: false,
          message: "Internal server error",
       });

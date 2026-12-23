@@ -1,4 +1,6 @@
 import express from "express";
+import cors from "cors";
+import helmet from "helmet";
 
 import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/user.routes.js";
@@ -7,11 +9,36 @@ import taskRoutes from "./routes/task.routes.js";
 import categoryRoutes from "./routes/category.routes.js";
 import taskAssigneeRoutes from "./routes/task-assignee.routes.js";
 import taskCommentRoutes from "./routes/task-comment.routes.js";
+import notFound from "./middlewares/not-found.middleware.js";
+import errorHandler from "./middlewares/error.middleware.js";
+import { generalLimiter } from "./middlewares/rate-limit.middleware.js";
 
 const app = express();
+const allowedOrigins = (
+   process.env.CORS_ORIGINS ??
+   process.env.CLIENT_URL ??
+   "http://localhost:3000"
+)
+   .split(",")
+   .map((origin) => origin.trim())
+   .filter(Boolean);
+
+app.use(helmet());
+
+app.use(
+   cors({
+      origin: (origin, callback) => {
+         callback(null, !origin || allowedOrigins.includes(origin));
+      },
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"],
+   })
+);
+
+app.use("/api", generalLimiter);
 
 // Middleware untuk membaca JSON
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
 
 // Health check
 app.get("/", (req, res) => {
@@ -32,5 +59,8 @@ app.use("/api/categories", categoryRoutes);
 // Relasi task
 app.use("/api", taskAssigneeRoutes);
 app.use("/api", taskCommentRoutes);
+
+app.use(notFound);
+app.use(errorHandler);
 
 export default app;
