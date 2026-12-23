@@ -4,6 +4,8 @@ import pool from "./config/database.js";
 import userRoutes from "./routes/user.routes.js";
 import projectRoutes from "./routes/project.routes.js";
 import taskRoutes from "./routes/task.routes.js";
+import categoryRoutes from "./routes/category.routes.js";
+import taskAssigneeRoutes from "./routes/task-assignee.routes.js";
 
 const app = express();
 
@@ -43,5 +45,7 @@ app.get("/api/health", async (req, res) => {
 app.use("/api/users", userRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/tasks", taskRoutes);
+app.use("/api/categories", categoryRoutes);
+app.use("/api", taskAssigneeRoutes);
 
 export default app;
